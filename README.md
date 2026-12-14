@@ -5,6 +5,10 @@ Netzfrequenz, Stromerzeugung und Verbrauch, Importe/Exporte nach Nachbarland
 sowie Day-ahead-Börsenpreise. Die Ansichten aktualisieren sich alle 15 Minuten,
 solange das Browser-Tab geöffnet ist.
 
+## Dashboard-Vorschau
+
+![Screenshot des Strom-Dashboards mit Kennzahlen, Grenzflüssen und Börsenpreisen](screenshots/dashboard.png)
+
 ## Voraussetzungen
 
 - Python 3.10 oder neuer
@@ -51,24 +55,31 @@ streamlit run app.py --server.address 0.0.0.0
   Die Gesamtproduktion ist die Summe der verfügbaren Erzeugungsarten.
   Pumpspeicherverbrauch, Last, Grenzhandel und Kennzahlen werden dabei nicht
   als Erzeugung addiert. Die API stellt keine Live-Leistung einzelner
-  Kraftwerksblöcke bereit.
+  Kraftwerksblöcke bereit. Beim Überfahren einer farbigen Fläche zeigt das
+  Diagramm den nächstgelegenen 15-Minuten-Wert und dessen Anteil an der
+  Gesamterzeugung; die Legende folgt der Stapelreihenfolge.
 - **Produktion / Verbrauch:** Anteil der aggregierten Eigenproduktion am
   gemeldeten Verbrauch. Der Wert kann über 100 % liegen, wenn im betrachteten
-  Zeitraum netto exportiert wird.
+  Zeitraum netto exportiert wird. Ein zweiter Fortschrittsbalken zeigt den
+  Erneuerbaren-Anteil am Verbrauch.
 - **Grenzflüsse:** Die Ländertabelle zeigt geplante kommerzielle Handelswerte
   und physische Stromflüsse getrennt. Positive Handelswerte bedeuten Import,
   negative Werte Export. Die physischen Flüsse können gegenüber den
-  Handelsdaten zeitlich verzögert sein.
+  Handelsdaten zeitlich verzögert sein. Die Karte stellt die neun direkten
+  Nachbarländer schematisch dar; weitere Marktverbindungen stehen in der Tabelle.
 - **Importwert:** Geschätzter Wert der geplanten Importe für ein
   Viertelstundenintervall, bewertet mit dem deutschen Day-ahead-Preis. Das ist
   keine tatsächliche Handelsabrechnung und berücksichtigt weder
   Übertragungsentgelte noch Verluste oder Intraday-Geschäfte.
 - **Börsenpreis:** Day-ahead-Spotpreis der Gebotszone DE-LU in EUR/MWh. Das
-  ist kein Haushaltsstromtarif inklusive Netzentgelten, Steuern und Abgaben.
+  Dashboard rechnet ihn zusätzlich als ct/kWh um (EUR/MWh geteilt durch 10).
+  Das ist kein Haushaltsstromtarif inklusive Netzentgelten, Steuern und Abgaben.
 - **Preisvergleich:** Der aktuelle Preis wird mit dem Mittelwert derselben
   Viertelstunde der letzten 7, 30 oder 90 Tage verglichen. Als „teurer“ oder
   „günstiger“ gilt eine Abweichung von mindestens 10 % oder 5 EUR/MWh
   (maßgeblich ist die größere Schwelle).
+- **Tagesverlauf:** Vergangene Day-ahead-Lieferintervalle sind durchgezogen,
+  noch ausstehende Intervalle gestrichelt dargestellt.
 
 ## Datenquellen und Aktualität
 

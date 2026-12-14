@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
 
 import pandas as pd
@@ -60,6 +60,58 @@ def import_value_eur(flow_gw: Any, price_eur_mwh: Any) -> float | None:
         return None
     imported_mw = max(float(flow_gw), 0.0) * 1000
     return imported_mw * 0.25 * float(price_eur_mwh)
+
+
+def eur_mwh_to_cent_kwh(price_eur_mwh: Any) -> float | None:
+    if pd.isna(price_eur_mwh):
+        return None
+    return float(price_eur_mwh) / 10
+
+
+def daily_trade_value_eur(
+    trading_frame: pd.DataFrame,
+    price_frame: pd.DataFrame,
+    day: date,
+    country_ids: list[str],
+) -> tuple[float | None, float | None]:
+    if (
+        trading_frame.empty
+        or price_frame.empty
+        or "timestamp" not in trading_frame
+        or "timestamp" not in price_frame
+        or "day_ahead_price" not in price_frame
+    ):
+        return None, None
+
+    flow_ids = [
+        country_id
+        for country_id in country_ids
+        if country_id != "sum" and country_id in trading_frame.columns
+    ]
+    if not flow_ids:
+        return None, None
+
+    flows = trading_frame.loc[
+        trading_frame["timestamp"].dt.date == day,
+        ["timestamp", *flow_ids],
+    ]
+    prices = price_frame.loc[
+        price_frame["timestamp"].dt.date == day,
+        ["timestamp", "day_ahead_price"],
+    ]
+    joined = flows.merge(prices, on="timestamp", how="inner").dropna(
+        subset=["day_ahead_price"]
+    )
+    if joined.empty:
+        return None, None
+
+    country_values = joined[flow_ids]
+    imports_gw = country_values.clip(lower=0).sum(axis=1)
+    exports_gw = -country_values.clip(upper=0).sum(axis=1)
+    prices_eur_mwh = joined["day_ahead_price"]
+    import_cost = float((imports_gw * 1000 * 0.25 * prices_eur_mwh).sum())
+    export_revenue = float((exports_gw * 1000 * 0.25 * prices_eur_mwh).sum())
+    return import_cost, export_revenue
 
 
 def same_slot_average(
