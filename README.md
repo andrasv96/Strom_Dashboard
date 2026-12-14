@@ -5,6 +5,10 @@ Netzfrequenz, Stromerzeugung und Verbrauch, Importe/Exporte nach Nachbarland
 sowie Day-ahead-Börsenpreise. Die Ansichten aktualisieren sich alle 15 Minuten,
 solange das Browser-Tab geöffnet ist.
 
+## Dashboard-Vorschau
+
+![Screenshot des Strom-Dashboards mit Kennzahlen, Grenzflüssen und Börsenpreisen](screenshots/dashboard.png)
+
 ## Voraussetzungen
 
 - Python 3.10 oder neuer
