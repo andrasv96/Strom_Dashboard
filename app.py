@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import math
 from datetime import date, datetime, timedelta
 from typing import Callable
 
@@ -369,18 +368,6 @@ COUNTRY_CODES = {
 }
 
 
-def direction_arrow(country_id: str, importing: bool) -> str:
-    longitude, latitude = COUNTRY_COORDINATES[country_id]
-    scale_lon = math.cos(math.radians(latitude))
-    dx = (10.45 - longitude) * scale_lon
-    dy = 51.16 - latitude
-    if not importing:
-        dx, dy = -dx, -dy
-    angle = math.degrees(math.atan2(dy, dx)) % 360
-    arrows = ("→", "↘", "↓", "↙", "←", "↖", "↑", "↗")
-    return arrows[int((angle + 22.5) // 45) % 8]
-
-
 def flow_map_chart(
     trading_row: pd.Series | None,
     physical_row: pd.Series | None,
@@ -420,11 +407,8 @@ def flow_map_chart(
             if exporting
             else "Ausgeglichener Fluss"
         )
-        arrow = direction_arrow(country_id, importing) if importing else (
-            direction_arrow(country_id, False) if exporting else "·"
-        )
         labels.append(
-            f"{arrow} {COUNTRY_CODES[country_id]}<br>"
+            f"{COUNTRY_CODES[country_id]}<br>"
             f"{fmt(abs(scheduled_mw)) if scheduled_mw is not None else '–'}"
         )
         latitudes.append(latitude)
