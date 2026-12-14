@@ -5,9 +5,20 @@ Netzfrequenz, Stromerzeugung und Verbrauch, Importe/Exporte nach Nachbarland
 sowie Day-ahead-Börsenpreise. Die Ansichten aktualisieren sich alle 15 Minuten,
 solange das Browser-Tab geöffnet ist.
 
+## Inhaltsverzeichnis
+
+- [Dashboard-Vorschau](#dashboard-vorschau)
+- [Voraussetzungen](#voraussetzungen)
+- [Installation unter Windows](#installation-unter-windows)
+- [Dashboard starten](#dashboard-starten)
+- [Angezeigte Kennzahlen](#angezeigte-kennzahlen)
+- [Datenquellen und Aktualität](#datenquellen-und-aktualität)
+- [Projektstruktur](#projektstruktur)
+- [Tests](#tests)
+
 ## Dashboard-Vorschau
 
-![Screenshot des Strom-Dashboards mit Kennzahlen, Grenzflüssen und Börsenpreisen](screenshots/dashboard.png)
+![Vollständiger Screenshot des Strom-Dashboards](screenshots/dashboard.png)
 
 ## Voraussetzungen
 
