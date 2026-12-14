@@ -54,7 +54,8 @@ streamlit run app.py --server.address 0.0.0.0
   Kraftwerksblöcke bereit.
 - **Produktion / Verbrauch:** Anteil der aggregierten Eigenproduktion am
   gemeldeten Verbrauch. Der Wert kann über 100 % liegen, wenn im betrachteten
-  Zeitraum netto exportiert wird.
+  Zeitraum netto exportiert wird. Ein zweiter Fortschrittsbalken zeigt den
+  Erneuerbaren-Anteil am Verbrauch.
 - **Grenzflüsse:** Die Ländertabelle zeigt geplante kommerzielle Handelswerte
   und physische Stromflüsse getrennt. Positive Handelswerte bedeuten Import,
   negative Werte Export. Die physischen Flüsse können gegenüber den
@@ -65,7 +66,8 @@ streamlit run app.py --server.address 0.0.0.0
   keine tatsächliche Handelsabrechnung und berücksichtigt weder
   Übertragungsentgelte noch Verluste oder Intraday-Geschäfte.
 - **Börsenpreis:** Day-ahead-Spotpreis der Gebotszone DE-LU in EUR/MWh. Das
-  ist kein Haushaltsstromtarif inklusive Netzentgelten, Steuern und Abgaben.
+  Dashboard rechnet ihn zusätzlich als ct/kWh um (EUR/MWh geteilt durch 10).
+  Das ist kein Haushaltsstromtarif inklusive Netzentgelten, Steuern und Abgaben.
 - **Preisvergleich:** Der aktuelle Preis wird mit dem Mittelwert derselben
   Viertelstunde der letzten 7, 30 oder 90 Tage verglichen. Als „teurer“ oder
   „günstiger“ gilt eine Abweichung von mindestens 10 % oder 5 EUR/MWh

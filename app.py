@@ -22,6 +22,7 @@ from strom_dashboard.api import (
 from strom_dashboard.metrics import (
     NON_GENERATION_SERIES,
     daily_trade_value_eur,
+    eur_mwh_to_cent_kwh,
     generation_mw,
     import_value_eur,
     latest_row_at_or_before,
@@ -707,6 +708,11 @@ def render_dashboard() -> None:
                 "Die Eigenproduktion übersteigt den Verbrauch; die Überschussleistung "
                 "kann exportiert oder anderweitig bilanziert werden."
             )
+    if renewables_share is not None:
+        st.progress(
+            min(max(renewables_share, 0.0), 100.0) / 100,
+            text=f"Erneuerbare decken {fmt(renewables_share, 1)} % des Verbrauchs",
+        )
 
     data_time = (
         timestamp_age_label(power_row["timestamp"], now)
@@ -760,6 +766,15 @@ def render_dashboard() -> None:
             "Day-ahead-Börsenpreis",
             f"{fmt(current_price, 2)} €/MWh" if current_price is not None else "–",
             help="Großhandelspreis der Gebotszone DE-LU, nicht der Haushaltsstromtarif.",
+        )
+        price_cent_kwh = eur_mwh_to_cent_kwh(current_price)
+        st.metric(
+            "Börsenpreis umgerechnet",
+            f"{fmt(price_cent_kwh, 2)} ct/kWh" if price_cent_kwh is not None else "–",
+            help=(
+                "Umrechnung des Day-ahead-Preises: €/MWh ÷ 10 = ct/kWh. "
+                "Das ist nur der Großhandelspreis, kein Endkundenpreis."
+            ),
         )
         st.metric(
             "Importe zum aktuellen Preis",

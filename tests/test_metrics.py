@@ -6,6 +6,7 @@ import pandas as pd
 
 from strom_dashboard.metrics import (
     daily_trade_value_eur,
+    eur_mwh_to_cent_kwh,
     generation_mw,
     import_value_eur,
     latest_row_at_or_before,
@@ -57,6 +58,10 @@ class MetricsTests(unittest.TestCase):
     def test_import_value_uses_only_positive_quarter_hour_flow(self) -> None:
         self.assertEqual(import_value_eur(2.0, 100.0), 50_000.0)
         self.assertEqual(import_value_eur(-2.0, 100.0), 0.0)
+
+    def test_spot_price_conversion_from_eur_mwh_to_cent_kwh(self) -> None:
+        self.assertAlmostEqual(eur_mwh_to_cent_kwh(254.2), 25.42)
+        self.assertIsNone(eur_mwh_to_cent_kwh(None))
 
     def test_daily_trade_value_separates_import_cost_and_export_revenue(self) -> None:
         timestamps = pd.to_datetime(

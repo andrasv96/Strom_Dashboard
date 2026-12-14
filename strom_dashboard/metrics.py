@@ -62,6 +62,12 @@ def import_value_eur(flow_gw: Any, price_eur_mwh: Any) -> float | None:
     return imported_mw * 0.25 * float(price_eur_mwh)
 
 
+def eur_mwh_to_cent_kwh(price_eur_mwh: Any) -> float | None:
+    if pd.isna(price_eur_mwh):
+        return None
+    return float(price_eur_mwh) / 10
+
+
 def daily_trade_value_eur(
     trading_frame: pd.DataFrame,
     price_frame: pd.DataFrame,
