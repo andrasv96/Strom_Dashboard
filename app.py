@@ -208,7 +208,7 @@ def generation_chart(power: EnergySeries) -> go.Figure | None:
         data["Leistung (MW)"].div(total_generation.where(total_generation.ne(0))) * 100
     )
     energy_order = data["Energieträger"].drop_duplicates().tolist()
-    figure = px.area(
+    area_figure = px.area(
         data,
         x="timestamp",
         y="Leistung (MW)",
@@ -217,8 +217,8 @@ def generation_chart(power: EnergySeries) -> go.Figure | None:
         category_orders={"Energieträger": energy_order},
         title="Erzeugung nach Energieträger",
     )
-    figure.update_traces(
-        hoveron="points+fills",
+    area_figure.update_traces(
+        hoveron="points",
         hovertemplate=(
             "<b>%{fullData.name}</b><br>"
             "%{x|%d.%m.%Y %H:%M}<br>"
@@ -226,10 +226,121 @@ def generation_chart(power: EnergySeries) -> go.Figure | None:
             "Anteil an Gesamterzeugung: %{customdata[0]:.1f}%<extra></extra>"
         ),
     )
+    wide = (
+        data.pivot(
+            index="timestamp",
+            columns="Energieträger",
+            values="Leistung (MW)",
+        )
+        .reindex(columns=energy_order)
+        .sort_index()
+    )
+    if len(wide.index) < 2:
+        area_figure.update_layout(
+            legend_title_text="",
+            hovermode="closest",
+            legend=dict(traceorder="reversed"),
+            margin=dict(l=0, r=0, t=55, b=0),
+            xaxis_title=None,
+            yaxis_title="MW",
+        )
+        return area_figure
+
+    share_by_source = data.pivot(
+        index="timestamp",
+        columns="Energieträger",
+        values="Anteil an Gesamterzeugung (%)",
+    ).reindex(index=wide.index, columns=energy_order)
+    geometry_values = wide.fillna(0.0)
+    lower_by_source = geometry_values.cumsum(axis=1) - geometry_values
+    upper_by_source = geometry_values.cumsum(axis=1)
+    timestamps = list(wide.index)
+    source_traces = {trace.name: trace for trace in area_figure.data}
+    figure = go.Figure(layout=area_figure.layout)
+
+    # Split fills at slot midpoints because Plotly fill hover has no point index.
+    for source in energy_order:
+        source_trace = source_traces[source]
+        lower = lower_by_source[source].to_numpy(dtype=float)
+        upper = upper_by_source[source].to_numpy(dtype=float)
+        values = wide[source].to_numpy(dtype=float)
+        shares = share_by_source[source].to_numpy(dtype=float)
+
+        for index, timestamp in enumerate(timestamps):
+            if pd.isna(values[index]):
+                continue
+
+            if index == 0:
+                interval = timestamps[1] - timestamp
+                left_time = timestamp - interval / 2
+                lower_left = lower[index] - (lower[index + 1] - lower[index]) / 2
+                upper_left = upper[index] - (upper[index + 1] - upper[index]) / 2
+            else:
+                left_time = timestamps[index - 1] + (
+                    timestamp - timestamps[index - 1]
+                ) / 2
+                lower_left = (lower[index - 1] + lower[index]) / 2
+                upper_left = (upper[index - 1] + upper[index]) / 2
+
+            if index == len(timestamps) - 1:
+                interval = timestamp - timestamps[index - 1]
+                right_time = timestamp + interval / 2
+                lower_right = lower[index] + (lower[index] - lower[index - 1]) / 2
+                upper_right = upper[index] + (upper[index] - upper[index - 1]) / 2
+            else:
+                right_time = timestamp + (timestamps[index + 1] - timestamp) / 2
+                lower_right = (lower[index] + lower[index + 1]) / 2
+                upper_right = (upper[index] + upper[index + 1]) / 2
+
+            if max(upper_left - lower_left, upper_right - lower_right) <= 0:
+                continue
+
+            tooltip = (
+                f"<b>{source}</b><br>"
+                f"Messzeitpunkt: {fmt_time(timestamp)}<br>"
+                f"Leistung: {fmt(values[index])} MW<br>"
+                f"Anteil an Gesamterzeugung: {fmt(shares[index], 1)}%"
+            )
+            figure.add_trace(
+                go.Scatter(
+                    x=[left_time, right_time, right_time, left_time],
+                    y=[lower_left, lower_right, upper_right, upper_left],
+                    mode="lines",
+                    line=dict(color=source_trace.line.color, width=0),
+                    fill="toself",
+                    fillcolor=source_trace.fillcolor,
+                    hoveron="fills",
+                    hoverinfo="text",
+                    text=tooltip,
+                    name=source,
+                    legendgroup=source,
+                    showlegend=False,
+                )
+            )
+
+    for source in energy_order:
+        source_trace = source_traces[source]
+        figure.add_trace(
+            go.Scatter(
+                x=[None],
+                y=[None],
+                mode="markers",
+                marker=dict(
+                    color=source_trace.line.color,
+                    symbol="square",
+                    size=10,
+                ),
+                name=source,
+                legendgroup=source,
+                hoverinfo="skip",
+                showlegend=True,
+            )
+        )
+
     figure.update_layout(
         legend_title_text="",
         hovermode="closest",
-        legend=dict(traceorder="reversed"),
+        legend=dict(traceorder="reversed", groupclick="togglegroup"),
         margin=dict(l=0, r=0, t=55, b=0),
         xaxis_title=None,
         yaxis_title="MW",

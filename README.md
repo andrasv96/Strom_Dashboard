@@ -51,7 +51,9 @@ streamlit run app.py --server.address 0.0.0.0
   Die Gesamtproduktion ist die Summe der verfügbaren Erzeugungsarten.
   Pumpspeicherverbrauch, Last, Grenzhandel und Kennzahlen werden dabei nicht
   als Erzeugung addiert. Die API stellt keine Live-Leistung einzelner
-  Kraftwerksblöcke bereit.
+  Kraftwerksblöcke bereit. Beim Überfahren einer farbigen Fläche zeigt das
+  Diagramm den nächstgelegenen 15-Minuten-Wert und dessen Anteil an der
+  Gesamterzeugung; die Legende folgt der Stapelreihenfolge.
 - **Produktion / Verbrauch:** Anteil der aggregierten Eigenproduktion am
   gemeldeten Verbrauch. Der Wert kann über 100 % liegen, wenn im betrachteten
   Zeitraum netto exportiert wird. Ein zweiter Fortschrittsbalken zeigt den
