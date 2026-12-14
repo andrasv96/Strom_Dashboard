@@ -1,0 +1,114 @@
+# Stromlage Deutschland
+
+Ein lokal startbares Streamlit-Dashboard für den deutschen Strommarkt. Es zeigt
+Netzfrequenz, Stromerzeugung und Verbrauch, Importe/Exporte nach Nachbarland
+sowie Day-ahead-Börsenpreise. Die Ansichten aktualisieren sich alle 15 Minuten,
+solange das Browser-Tab geöffnet ist.
+
+## Voraussetzungen
+
+- Python 3.10 oder neuer
+- Internetverbindung zur Energy-Charts-API
+
+## Installation unter Windows
+
+PowerShell im Projektordner öffnen:
+
+```powershell
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+```
+
+Falls die Aktivierung in PowerShell gesperrt ist, kann Streamlit direkt mit dem
+Projektinterpreter gestartet werden:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m streamlit run app.py
+```
+
+## Dashboard starten
+
+```powershell
+streamlit run app.py
+```
+
+Streamlit öffnet das Dashboard standardmäßig unter
+`http://localhost:8501`. Für einen Zugriff im lokalen Netzwerk:
+
+```powershell
+streamlit run app.py --server.address 0.0.0.0
+```
+
+## Angezeigte Kennzahlen
+
+- **Netzfrequenz:** Messung der kontinentaleuropäischen Netzfrequenz in
+  Freiburg, Deutschland. Die Frequenz wird mit einer Sekunde Auflösung
+  geliefert; das Dashboard zeigt den Verlauf der letzten 15 Minuten.
+- **Erzeugung und Verbrauch:** Leistung in MW, nach Energieträgern aggregiert.
+  Die Gesamtproduktion ist die Summe der verfügbaren Erzeugungsarten.
+  Pumpspeicherverbrauch, Last, Grenzhandel und Kennzahlen werden dabei nicht
+  als Erzeugung addiert. Die API stellt keine Live-Leistung einzelner
+  Kraftwerksblöcke bereit.
+- **Produktion / Verbrauch:** Anteil der aggregierten Eigenproduktion am
+  gemeldeten Verbrauch. Der Wert kann über 100 % liegen, wenn im betrachteten
+  Zeitraum netto exportiert wird.
+- **Grenzflüsse:** Die Ländertabelle zeigt geplante kommerzielle Handelswerte
+  und physische Stromflüsse getrennt. Positive Handelswerte bedeuten Import,
+  negative Werte Export. Die physischen Flüsse können gegenüber den
+  Handelsdaten zeitlich verzögert sein.
+- **Importwert:** Geschätzter Wert der geplanten Importe für ein
+  Viertelstundenintervall, bewertet mit dem deutschen Day-ahead-Preis. Das ist
+  keine tatsächliche Handelsabrechnung und berücksichtigt weder
+  Übertragungsentgelte noch Verluste oder Intraday-Geschäfte.
+- **Börsenpreis:** Day-ahead-Spotpreis der Gebotszone DE-LU in EUR/MWh. Das
+  ist kein Haushaltsstromtarif inklusive Netzentgelten, Steuern und Abgaben.
+- **Preisvergleich:** Der aktuelle Preis wird mit dem Mittelwert derselben
+  Viertelstunde der letzten 7, 30 oder 90 Tage verglichen. Als „teurer“ oder
+  „günstiger“ gilt eine Abweichung von mindestens 10 % oder 5 EUR/MWh
+  (maßgeblich ist die größere Schwelle).
+
+## Datenquellen und Aktualität
+
+Alle Daten werden über die öffentliche API von
+[Energy-Charts / Fraunhofer ISE](https://api.energy-charts.info/) bezogen. Die
+Day-ahead-Preise stammen laut API-Lizenzangabe von
+[SMARD / Bundesnetzagentur](https://www.smard.de/). Die API stellt Frequenz,
+Erzeugung, Verbrauch, Preise und Grenzflüsse mit unterschiedlichen
+Aktualisierungsständen bereit. Deshalb zeigt das Dashboard die jeweiligen
+Zeitstempel an und kennzeichnet verzögerte Werte, statt sie als Live-Daten
+auszugeben.
+
+Die API ist rate-limitiert. Erfolgreiche Antworten werden im laufenden
+Streamlit-Prozess 15 Minuten zwischengespeichert. Bei einem Fehler wird die
+betroffene Quelle mit Fehlermeldung angezeigt; andere Datenbereiche bleiben
+weiterhin nutzbar. Mit **Jetzt aktualisieren** kann der Cache manuell geleert
+werden.
+
+Die API-Antworten enthalten Lizenzhinweise. Die Preise für DE-LU sind laut
+API-Antwort unter CC BY 4.0 von der Bundesnetzagentur / SMARD ausgewiesen;
+für die übrigen Daten gilt die von Energy-Charts angegebene Lizenz. Vor einer
+öffentlichen Weiterverwendung bitte die jeweiligen Lizenzbedingungen prüfen.
+
+## Projektstruktur
+
+```text
+app.py                    Streamlit-Oberfläche und Diagramme
+strom_dashboard/
+  api.py                  Energy-Charts-API und Zeitreihen-Normalisierung
+  metrics.py              Kennzahlen und Vergleichsberechnungen
+tests/
+  test_metrics.py         Tests für Kennzahlen und Grenzfälle
+requirements.txt          Python-Abhängigkeiten
+.streamlit/config.toml    Theme- und Server-Einstellungen
+```
+
+## Tests
+
+```powershell
+python -m unittest discover -s tests -v
+```
+
+Die Tests prüfen Berechnungen lokal und benötigen keine API-Verbindung.
