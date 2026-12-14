@@ -58,7 +58,8 @@ streamlit run app.py --server.address 0.0.0.0
 - **Grenzflüsse:** Die Ländertabelle zeigt geplante kommerzielle Handelswerte
   und physische Stromflüsse getrennt. Positive Handelswerte bedeuten Import,
   negative Werte Export. Die physischen Flüsse können gegenüber den
-  Handelsdaten zeitlich verzögert sein.
+  Handelsdaten zeitlich verzögert sein. Die Karte stellt die neun direkten
+  Nachbarländer schematisch dar; weitere Marktverbindungen stehen in der Tabelle.
 - **Importwert:** Geschätzter Wert der geplanten Importe für ein
   Viertelstundenintervall, bewertet mit dem deutschen Day-ahead-Preis. Das ist
   keine tatsächliche Handelsabrechnung und berücksichtigt weder
@@ -69,6 +70,8 @@ streamlit run app.py --server.address 0.0.0.0
   Viertelstunde der letzten 7, 30 oder 90 Tage verglichen. Als „teurer“ oder
   „günstiger“ gilt eine Abweichung von mindestens 10 % oder 5 EUR/MWh
   (maßgeblich ist die größere Schwelle).
+- **Tagesverlauf:** Vergangene Day-ahead-Lieferintervalle sind durchgezogen,
+  noch ausstehende Intervalle gestrichelt dargestellt.
 
 ## Datenquellen und Aktualität
 

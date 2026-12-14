@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from datetime import date, datetime, timedelta
 from typing import Callable
 
@@ -20,6 +21,7 @@ from strom_dashboard.api import (
 )
 from strom_dashboard.metrics import (
     NON_GENERATION_SERIES,
+    daily_trade_value_eur,
     generation_mw,
     import_value_eur,
     latest_row_at_or_before,
@@ -50,21 +52,38 @@ st.set_page_config(
     page_title="Stromlage Deutschland",
     page_icon="⚡",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="collapsed",
 )
 
 st.markdown(
     """
     <style>
-    .block-container {padding-top: 1.6rem; padding-bottom: 2rem;}
+    .block-container {padding-top: 1.4rem; padding-bottom: 3rem; max-width: 1500px;}
+    [data-testid="stHeader"] {background: transparent;}
     [data-testid="stMetric"] {
-        background: linear-gradient(135deg, rgba(20, 42, 69, .9), rgba(15, 30, 50, .78));
-        border: 1px solid rgba(119, 170, 212, .18);
-        padding: 1rem 1.1rem;
-        border-radius: 14px;
+        background: linear-gradient(145deg, rgba(24, 42, 59, .96), rgba(16, 29, 42, .94));
+        border: 1px solid rgba(142, 175, 198, .15);
+        padding: .8rem 1rem;
+        border-radius: 12px;
+        min-height: 104px;
     }
-    [data-testid="stMetricLabel"] {color: #a9bed3;}
-    .source-note {font-size: .82rem; color: #a9b5c3;}
+    [data-testid="stMetricLabel"] {color: #a9bed3; font-size: .86rem;}
+    [data-testid="stMetricValue"] {font-size: 1.65rem;}
+    .source-note {font-size: .8rem; color: #a9b5c3;}
+    .eyebrow {
+        color: #66d8b7; text-transform: uppercase; letter-spacing: .13em;
+        font-size: .76rem; font-weight: 700; margin-bottom: .15rem;
+    }
+    .page-title {font-size: 2.45rem; line-height: 1.1; font-weight: 760; margin: 0;}
+    .page-subtitle {color: #a9b5c3; margin-top: .35rem; margin-bottom: 1.2rem;}
+    .live-pill {
+        display: inline-flex; gap: .5rem; align-items: center;
+        border: 1px solid rgba(102, 216, 183, .28); border-radius: 100px;
+        padding: .38rem .72rem; color: #c8f1e4; background: rgba(36, 112, 90, .14);
+        font-size: .82rem;
+    }
+    .live-dot {width: .48rem; height: .48rem; background: #54d6a5; border-radius: 50%;}
+    .section-kicker {color: #a9b5c3; margin-top: -.5rem; margin-bottom: .8rem;}
     </style>
     """,
     unsafe_allow_html=True,
@@ -209,20 +228,47 @@ def price_chart(prices: EnergySeries, today: date) -> go.Figure | None:
     )
     if today_data.empty:
         return None
-    figure = px.line(
-        today_data,
-        x="timestamp",
-        y="day_ahead_price",
-        markers=True,
-        title="Day-ahead-Börsenpreis heute",
-        labels={"day_ahead_price": "EUR/MWh", "timestamp": "Uhrzeit"},
-    )
-    figure.update_traces(line_color="#40c4a0", marker_size=4)
+    figure = go.Figure()
+    now = pd.Timestamp.now(tz=BERLIN_TZ)
+    current_points = today_data.loc[today_data["timestamp"] <= now]
+    future_points = today_data.loc[today_data["timestamp"] >= now.floor("15min")]
+    if not current_points.empty:
+        figure.add_trace(
+            go.Scatter(
+                x=current_points["timestamp"],
+                y=current_points["day_ahead_price"],
+                mode="lines+markers",
+                name="Vergangene Intervalle",
+                line=dict(color="#40c4a0", width=2.5),
+                marker=dict(size=4),
+                hovertemplate="%{x|%H:%M} · %{y:.2f} €/MWh<extra></extra>",
+            )
+        )
+    if not future_points.empty:
+        figure.add_trace(
+            go.Scatter(
+                x=future_points["timestamp"],
+                y=future_points["day_ahead_price"],
+                mode="lines+markers",
+                name="Day-ahead · noch ausstehend",
+                line=dict(color="#40c4a0", width=2.5, dash="dash"),
+                marker=dict(size=4, symbol="circle-open"),
+                hovertemplate="%{x|%H:%M} · %{y:.2f} €/MWh<extra></extra>",
+            )
+        )
     figure.update_layout(
+        title="Tagesverlauf · Viertelstundenpreise",
         hovermode="x unified",
         margin=dict(l=0, r=0, t=55, b=0),
         xaxis_title=None,
         yaxis_title="EUR/MWh",
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0),
+    )
+    figure.add_vline(x=now, line_dash="dot", line_color="#e7a74f", opacity=0.65)
+    figure.update_layout(
+        plot_bgcolor="rgba(0,0,0,0)",
+        paper_bgcolor="rgba(0,0,0,0)",
+        font_color="#dce8f1",
     )
     return figure
 
@@ -270,7 +316,7 @@ def make_flow_table(
         direction = "Import" if float(traded_gw) > 0 else "Export"
         rows.append(
             {
-                "Land": country_name,
+                "Land": COUNTRY_NAMES_DE.get(country_id, country_name),
                 "Handel": direction,
                 "Geplant (MW)": float(traded_gw) * 1000,
                 "Physischer Fluss (MW)": (
@@ -283,6 +329,219 @@ def make_flow_table(
         return pd.DataFrame()
     result = pd.DataFrame(rows)
     return result.sort_values("Geplant (MW)", ascending=False).reset_index(drop=True)
+
+
+COUNTRY_COORDINATES = {
+    "denmark": (9.5, 55.8),
+    "netherlands": (5.4, 52.3),
+    "belgium": (4.8, 50.8),
+    "luxembourg": (6.1, 49.8),
+    "france": (7.5, 48.4),
+    "switzerland": (8.5, 47.1),
+    "austria": (13.0, 47.6),
+    "czech_republic": (14.5, 49.8),
+    "poland": (16.4, 52.3),
+}
+COUNTRY_NAMES_DE = {
+    "denmark": "Dänemark",
+    "netherlands": "Niederlande",
+    "belgium": "Belgien",
+    "luxembourg": "Luxemburg",
+    "france": "Frankreich",
+    "switzerland": "Schweiz",
+    "austria": "Österreich",
+    "czech_republic": "Tschechien",
+    "poland": "Polen",
+    "norway": "Norwegen",
+    "sweden": "Schweden",
+}
+COUNTRY_CODES = {
+    "denmark": "DK",
+    "netherlands": "NL",
+    "belgium": "BE",
+    "luxembourg": "LU",
+    "france": "FR",
+    "switzerland": "CH",
+    "austria": "AT",
+    "czech_republic": "CZ",
+    "poland": "PL",
+}
+
+
+def direction_arrow(country_id: str, importing: bool) -> str:
+    longitude, latitude = COUNTRY_COORDINATES[country_id]
+    scale_lon = math.cos(math.radians(latitude))
+    dx = (10.45 - longitude) * scale_lon
+    dy = 51.16 - latitude
+    if not importing:
+        dx, dy = -dx, -dy
+    angle = math.degrees(math.atan2(dy, dx)) % 360
+    arrows = ("→", "↘", "↓", "↙", "←", "↖", "↑", "↗")
+    return arrows[int((angle + 22.5) // 45) % 8]
+
+
+def flow_map_chart(
+    trading_row: pd.Series | None,
+    physical_row: pd.Series | None,
+    series_names: dict[str, str],
+) -> go.Figure:
+    figure = go.Figure()
+    central_lon, central_lat = 10.45, 51.16
+    hover_text: list[str] = []
+    labels: list[str] = []
+    latitudes: list[float] = []
+    longitudes: list[float] = []
+    marker_colors: list[str] = []
+    marker_sizes: list[float] = []
+
+    for country_id, (longitude, latitude) in COUNTRY_COORDINATES.items():
+        if country_id not in series_names:
+            continue
+        scheduled_gw = (
+            trading_row.get(country_id)
+            if trading_row is not None
+            else None
+        )
+        physical_gw = (
+            physical_row.get(country_id)
+            if physical_row is not None
+            else None
+        )
+        importing = pd.notna(scheduled_gw) and float(scheduled_gw) > 0
+        exporting = pd.notna(scheduled_gw) and float(scheduled_gw) < 0
+        flow_color = "#54d6a5" if importing else "#f0a36d" if exporting else "#70869a"
+        scheduled_mw = float(scheduled_gw) * 1000 if pd.notna(scheduled_gw) else None
+        physical_mw = float(physical_gw) * 1000 if pd.notna(physical_gw) else None
+        direction = (
+            "Import nach Deutschland"
+            if importing
+            else "Export aus Deutschland"
+            if exporting
+            else "Ausgeglichener Fluss"
+        )
+        arrow = direction_arrow(country_id, importing) if importing else (
+            direction_arrow(country_id, False) if exporting else "·"
+        )
+        labels.append(
+            f"{arrow} {COUNTRY_CODES[country_id]}<br>"
+            f"{fmt(abs(scheduled_mw)) if scheduled_mw is not None else '–'}"
+        )
+        latitudes.append(latitude)
+        longitudes.append(longitude)
+        marker_colors.append(flow_color)
+        marker_sizes.append(
+            9 + min(abs(scheduled_mw or 0) / 1500, 10)
+        )
+        physical_label = (
+            f"{fmt(physical_mw)} MW" if physical_mw is not None else "keine Messung"
+        )
+        hover_text.append(
+            f"<b>{COUNTRY_NAMES_DE[country_id]}</b><br>{direction}"
+            f"<br>Geplant: {fmt(scheduled_mw) if scheduled_mw is not None else '–'} MW"
+            f"<br>Physisch: {physical_label}"
+        )
+        if scheduled_mw is not None:
+            width = 1.2 + min(abs(scheduled_mw) / 1000, 3.2)
+            figure.add_trace(
+                go.Scattergeo(
+                    lon=[central_lon, longitude],
+                    lat=[central_lat, latitude],
+                    mode="lines",
+                    line=dict(color=flow_color, width=width),
+                    opacity=0.52,
+                    hoverinfo="skip",
+                    showlegend=False,
+                )
+            )
+
+    if latitudes:
+        figure.add_trace(
+            go.Scattergeo(
+                lon=longitudes,
+                lat=latitudes,
+                mode="markers+text",
+                text=labels,
+                textposition="top center",
+                textfont=dict(size=9, color="#dce8f1"),
+                hovertext=hover_text,
+                hoverinfo="text",
+                marker=dict(
+                    size=marker_sizes,
+                    color=marker_colors,
+                    line=dict(color="#e1edf5", width=1),
+                    opacity=0.95,
+                ),
+                showlegend=False,
+            )
+        )
+
+    figure.add_trace(
+        go.Scattergeo(
+            lon=[central_lon],
+            lat=[central_lat],
+            mode="markers+text",
+            text=["DE · Deutschland"],
+            textposition="bottom center",
+            textfont=dict(size=13, color="#ffffff", family="Arial Black"),
+            hovertext=["Deutschland · Stromsystem"],
+            hoverinfo="text",
+            marker=dict(
+                size=23,
+                color="#3e9ee8",
+                symbol="circle",
+                line=dict(color="#d8efff", width=2),
+            ),
+            showlegend=False,
+        )
+    )
+    figure.update_geos(
+        scope="europe",
+        projection_type="mercator",
+        center=dict(lon=10.4, lat=51.1),
+        lataxis_range=[45.5, 57.5],
+        lonaxis_range=[3.0, 19.5],
+        showland=True,
+        landcolor="#1a2a3a",
+        showocean=True,
+        oceancolor="#101b28",
+        showcountries=True,
+        countrycolor="#3a4b5c",
+        showcoastlines=True,
+        coastlinecolor="#45596c",
+        bgcolor="rgba(0,0,0,0)",
+        resolution=50,
+    )
+    figure.update_layout(
+        height=480,
+        margin=dict(l=0, r=0, t=8, b=0),
+        paper_bgcolor="rgba(0,0,0,0)",
+        font_color="#dce8f1",
+        showlegend=False,
+        geo=dict(
+            showframe=False,
+            fitbounds=False,
+        ),
+    )
+    return figure
+
+
+def current_import_totals(
+    trading_row: pd.Series | None,
+    country_ids: list[str],
+) -> tuple[float, float]:
+    if trading_row is None:
+        return 0.0, 0.0
+    scheduled_import = 0.0
+    scheduled_export = 0.0
+    for country_id in country_ids:
+        if country_id == "sum":
+            continue
+        flow = trading_row.get(country_id)
+        if pd.isna(flow):
+            continue
+        scheduled_import += max(float(flow), 0.0) * 1000
+        scheduled_export += max(-float(flow), 0.0) * 1000
+    return scheduled_import, scheduled_export
 
 
 def render_dashboard() -> None:
@@ -354,6 +613,9 @@ def render_dashboard() -> None:
             load = float(load_value)
         if generation is not None and load and load > 0:
             own_share = generation / load * 100
+    renewables_share = None
+    if power_row is not None and pd.notna(power_row.get("renewable_share_of_load")):
+        renewables_share = float(power_row["renewable_share_of_load"])
 
     trading_row = (
         latest_row_at_or_before(trading.frame, now, ("sum",))
@@ -370,6 +632,20 @@ def render_dashboard() -> None:
         if trading_row is not None and pd.notna(trading_row.get("sum"))
         else None
     )
+    country_ids = list(trading.series_names) if trading is not None else []
+    imported_mw, exported_mw = current_import_totals(trading_row, country_ids)
+    hourly_import_cost = (
+        imported_mw * current_price if current_price is not None else None
+    )
+    daily_import_cost = None
+    daily_export_revenue = None
+    if trading is not None and price_history is not None:
+        daily_import_cost, daily_export_revenue = daily_trade_value_eur(
+            trading.frame,
+            price_history.frame,
+            today,
+            country_ids,
+        )
 
     frequency_row = (
         latest_row_at_or_before(frequency.frame, now, ("frequency",))
@@ -382,74 +658,167 @@ def render_dashboard() -> None:
         else None
     )
 
-    top = st.columns(4)
-    top[0].metric(
-        "Netzfrequenz",
-        f"{fmt(frequency_value, 3)} Hz" if frequency_value is not None else "–",
-        help="1-Sekunden-Messung der kontinentaleuropäischen Netzfrequenz in Freiburg.",
-    )
-    top[1].metric(
-        "Stromverbrauch",
-        f"{fmt(load)} MW" if load is not None else "–",
-        help="Letzter verfügbarer Messwert; Daten können zeitlich nachlaufen.",
-    )
-    top[2].metric(
-        "Erzeugung Deutschland",
-        f"{fmt(generation)} MW" if generation is not None else "–",
-        help="Summe der verfügbaren Erzeugungsarten, ohne Verbrauch und Grenzflüsse.",
-    )
-    top[3].metric(
-        "Day-ahead-Preis",
-        f"{fmt(current_price, 2)} €/MWh" if current_price is not None else "–",
-        help="Großhandels-Börsenpreis der Gebotszone DE-LU, kein Haushaltsstromtarif.",
-    )
-
     if power is not None and power_row is not None:
-        st.caption(
-            f"Erzeugung/Verbrauch: {timestamp_age_label(power_row['timestamp'], now)}"
-        )
         if now - pd.Timestamp(power_row["timestamp"]) > pd.Timedelta(hours=1):
             st.warning(
                 "Erzeugungs- und Verbrauchswerte sind älter als eine Stunde. "
                 "Die Kennzahlen zeigen den letzten verfügbaren Messzeitpunkt."
             )
-    if current_price_data is not None:
-        st.caption(f"Börsenpreis: {series_age_label(current_price_data, now)}")
-    if frequency is not None and frequency_row is not None:
-        st.caption(
-            f"Frequenzmessung: {timestamp_age_label(frequency_row['timestamp'], now)}"
+    metrics = st.columns(5)
+    metrics[0].metric(
+        "Netzfrequenz",
+        f"{fmt(frequency_value, 3)} Hz" if frequency_value is not None else "–",
+        help="1-Sekunden-Messung der kontinentaleuropäischen Netzfrequenz.",
+    )
+    metrics[1].metric(
+        "Verbrauch",
+        f"{fmt(load)} MW" if load is not None else "–",
+        help="Letzter verfügbarer Messwert des deutschen Stromverbrauchs.",
+    )
+    metrics[2].metric(
+        "Erzeugung",
+        f"{fmt(generation)} MW" if generation is not None else "–",
+        help="Summe der verfügbaren Erzeugungsarten, ohne Verbrauch und Grenzflüsse.",
+    )
+    net_flow_label = (
+        "Nettoimport"
+        if net_flow_gw is not None and net_flow_gw > 0
+        else "Nettoexport"
+        if net_flow_gw is not None and net_flow_gw < 0
+        else "Nettofluss"
+    )
+    metrics[3].metric(
+        net_flow_label,
+        f"{fmt(abs(net_flow_gw) * 1000)} MW" if net_flow_gw is not None else "–",
+        help="Geplanter kommerzieller Handel. Positive API-Werte sind Importe.",
+    )
+    metrics[4].metric(
+        "Erneuerbare",
+        f"{fmt(renewables_share, 1)} %" if renewables_share is not None else "–",
+        help="Anteil erneuerbarer Energien am deutschen Stromverbrauch.",
+    )
+    if own_share is not None:
+        st.progress(
+            min(max(own_share, 0.0), 100.0) / 100,
+            text=f"Eigenproduktion deckt {fmt(own_share, 1)} % des Verbrauchs",
         )
-
-    if generation is not None and load is not None and load > 0:
-        first, second, third = st.columns(3)
-        first.metric("Eigene Produktion / Verbrauch", f"{fmt(own_share, 1)} %")
-        imported_mw = max(net_flow_gw or 0.0, 0.0) * 1000
-        exported_mw = max(-(net_flow_gw or 0.0), 0.0) * 1000
-        second.metric("Geplante Nettoimporte", f"{fmt(imported_mw)} MW")
-        third.metric("Geplante Nettoexporte", f"{fmt(exported_mw)} MW")
-        if trading_row is not None:
+        if own_share > 100:
             st.caption(
-                "Geplante Handelsflüsse: "
-                f"{timestamp_age_label(trading_row['timestamp'], now)}"
+                "Die Eigenproduktion übersteigt den Verbrauch; die Überschussleistung "
+                "kann exportiert oder anderweitig bilanziert werden."
             )
+
+    data_time = (
+        timestamp_age_label(power_row["timestamp"], now)
+        if power_row is not None
+        else "keine aktuellen Erzeugungsdaten"
+    )
+    st.caption(f"Erzeugung und Verbrauch: {data_time}")
+
+    map_column, cost_column = st.columns([1.55, 1], gap="large")
+    with map_column:
+        st.subheader("Strom über Deutschlands Grenzen")
+        st.markdown(
+            '<p class="section-kicker">Geplante Handelsflüsse zu den Nachbarländern · '
+            '<span style="color:#54d6a5">grün: Import</span> · '
+            '<span style="color:#f0a36d">orange: Export</span> · Werte in MW, '
+            'Ländernamen beim Überfahren</p>',
+            unsafe_allow_html=True,
+        )
+        if trading is not None:
+            figure = flow_map_chart(
+                trading_row,
+                physical_row,
+                trading.series_names,
+            )
+            st.plotly_chart(figure, width="stretch", config={"displayModeBar": False})
+            if trading_row is not None:
+                st.caption(
+                    "Handelsdaten: "
+                    f"{timestamp_age_label(trading_row['timestamp'], now)}"
+                )
+            st.caption(
+                "Die Karte zeigt Deutschlands neun direkte Nachbarländer; "
+                "weitere Marktverbindungen sind in der Detailtabelle enthalten."
+            )
+            if physical_row is not None:
+                st.caption(
+                    "Physische Messwerte: "
+                    f"{timestamp_age_label(physical_row['timestamp'], now)}"
+                )
+                if now - pd.Timestamp(physical_row["timestamp"]) > pd.Timedelta(hours=1):
+                    st.info(
+                        "Die Messwerte der physischen Flüsse sind verzögert; "
+                        "die Kartenfarbe zeigt deshalb den geplanten Handel."
+                    )
+        else:
+            st.info("Die Länderflüsse sind momentan nicht verfügbar.")
+
+    with cost_column:
+        st.subheader("Was kostet Strom?")
+        st.metric(
+            "Day-ahead-Börsenpreis",
+            f"{fmt(current_price, 2)} €/MWh" if current_price is not None else "–",
+            help="Großhandelspreis der Gebotszone DE-LU, nicht der Haushaltsstromtarif.",
+        )
+        st.metric(
+            "Importe zum aktuellen Preis",
+            f"{fmt(hourly_import_cost)} €/h" if hourly_import_cost is not None else "–",
+            help="Geplante Importe mit deutschem Börsenpreis bewertet; Schätzwert.",
+        )
+        net_trade_value = (
+            daily_import_cost - daily_export_revenue
+            if daily_import_cost is not None and daily_export_revenue is not None
+            else None
+        )
+        st.metric(
+            "Netto-Handelswert seit Mitternacht",
+            f"{fmt(net_trade_value)} €" if net_trade_value is not None else "–",
+            help="Importkosten zum Börsenpreis abzüglich geschätzter Exporterlöse.",
+        )
+        if current_price_data is not None:
+            st.caption(f"Börsenpreis: {series_age_label(current_price_data, now)}")
+        if price_history is not None and price_history.license:
+            st.caption(f"Quelle: {price_history.license}")
         st.caption(
-            "Der Produktionsanteil kann über 100 % liegen, wenn Deutschland im selben "
-            "Zeitraum netto exportiert. Handelsflüsse sind nicht dasselbe wie physische Flüsse."
+            "Spotmarktwerte sind Großhandelspreise. Importkosten sind eine "
+            "Näherung aus geplanten Handelsflüssen, keine Abrechnung."
         )
 
     if current_price is not None and average_price is not None:
         assessment, difference = price_assessment(current_price, average_price)
-        st.subheader("Preis im Vergleich zum Durchschnitt")
-        first, second, third = st.columns(3)
-        first.metric("Einordnung", assessment)
-        second.metric(f"{lookback_days}-Tage-Durchschnitt, gleicher Zeitslot", f"{fmt(average_price, 2)} €/MWh")
-        third.metric("Abweichung", f"{fmt(difference, 2)} €/MWh")
+        st.subheader("Ist Strom gerade teuer oder günstig?")
+        price_metrics = st.columns(3)
+        price_metrics[0].metric("Einordnung", assessment)
+        price_metrics[1].metric(
+            f"{lookback_days}-Tage-Mittel, gleicher Zeitslot",
+            f"{fmt(average_price, 2)} €/MWh",
+        )
+        price_metrics[2].metric("Abweichung", f"{fmt(difference, 2)} €/MWh")
     elif current_price is not None:
         st.info("Für den aktuellen Viertelstunden-Zeitslot liegen noch keine Vergleichswerte vor.")
 
-    left, right = st.columns([1.25, 1])
-    with left:
-        st.subheader("Stromerzeugung")
+    st.subheader("Börsenpreis heute")
+    st.markdown(
+        '<p class="section-kicker">Day-ahead-Preise werden im Voraus festgelegt. '
+        'Der gestrichelte Teil zeigt noch ausstehende Lieferintervalle.</p>',
+        unsafe_allow_html=True,
+    )
+    if price_history is not None:
+        figure = price_chart(price_history, today)
+        if figure is not None:
+            st.plotly_chart(figure, width="stretch")
+        else:
+            st.info("Für heute ist noch kein Preisverlauf verfügbar.")
+    if current_price is not None and average_price is not None:
+        st.caption(
+            f"Aktueller Zeitslot gegenüber den letzten {lookback_days} Tagen: "
+            f"{fmt(difference, 2)} €/MWh."
+        )
+
+    generation_column, frequency_column = st.columns([1.5, 1], gap="large")
+    with generation_column:
+        st.subheader("Woraus wird Strom erzeugt?")
         if power is not None:
             figure = generation_chart(power)
             if figure is not None:
@@ -458,23 +827,11 @@ def render_dashboard() -> None:
                 st.info("Für heute sind noch keine Erzeugungswerte verfügbar.")
             if power.available_until is not None:
                 st.caption(
-                    "Kraftwerksleistung ist nach Energieträger aggregiert; "
-                    "keine Live-Daten einzelner Kraftwerksblöcke. "
-                    f"Letzter Datenzeitpunkt: {fmt_time(power.available_until)}."
+                    "Leistung nach Energieträger aggregiert; keine Live-Daten "
+                    "einzelner Kraftwerksblöcke. Letzter Zeitraum: "
+                    f"{fmt_time(power.available_until)}."
                 )
-    with right:
-        st.subheader("Börsenpreis heute")
-        if price_history is not None:
-            figure = price_chart(price_history, today)
-            if figure is not None:
-                st.plotly_chart(figure, width="stretch")
-            else:
-                st.info("Für heute ist noch kein Preisverlauf verfügbar.")
-        if price_history is not None and price_history.license:
-            st.caption(f"Preisquelle/Lizenz: {price_history.license}")
-
-    left, right = st.columns([1, 1])
-    with left:
+    with frequency_column:
         st.subheader("Netzfrequenz")
         if frequency is not None:
             figure = frequency_chart(frequency)
@@ -482,9 +839,12 @@ def render_dashboard() -> None:
                 st.plotly_chart(figure, width="stretch")
             else:
                 st.info("Für die Frequenz ist derzeit kein Messwert verfügbar.")
+        if frequency_row is not None:
+            st.caption(
+                f"Messung: {timestamp_age_label(frequency_row['timestamp'], now)}"
+            )
 
-    with right:
-        st.subheader("Importe und Exporte nach Nachbarland")
+    with st.expander("Länderflüsse als Tabelle"):
         if trading is not None:
             table = make_flow_table(
                 trading_row,
@@ -493,7 +853,7 @@ def render_dashboard() -> None:
                 current_price,
             )
             if table.empty:
-                st.info("Für den aktuellen Zeitraum sind noch keine Länderflüsse verfügbar.")
+                st.info("Für den aktuellen Zeitraum sind keine Länderwerte verfügbar.")
             else:
                 display = table.copy()
                 for column in ("Geplant (MW)", "Physischer Fluss (MW)"):
@@ -504,42 +864,27 @@ def render_dashboard() -> None:
                     "Importwert je 15 Min. (€)"
                 ].map(lambda value: fmt(value, 2) if pd.notna(value) else "–")
                 st.dataframe(display, hide_index=True, width="stretch")
-                if trading_row is not None:
-                    st.caption(
-                        "Geplante Handelsflüsse: "
-                        f"{timestamp_age_label(trading_row['timestamp'], now)}"
-                    )
-                if physical_row is not None:
-                    st.caption(
-                        "Physische Flüsse: "
-                        f"{timestamp_age_label(physical_row['timestamp'], now)}"
-                    )
-                    if now - pd.Timestamp(physical_row["timestamp"]) > pd.Timedelta(hours=1):
-                        st.warning(
-                            "Die physischen Flüsse sind älter als eine Stunde; "
-                            "ihre Daten können gegenüber den Handelswerten nachlaufen."
-                        )
-                st.caption(
-                    "Positive Handelswerte = Import, negative = Export. "
-                    "Importwert = geplanter Import × deutscher Day-ahead-Preis; "
-                    "eine Näherung, keine tatsächliche Abrechnung. "
-                    "Physische Flüsse können zeitlich verzögert sein."
-                )
         else:
             st.info("Länderflüsse sind momentan nicht verfügbar.")
+        st.caption(
+            "Positive Handelswerte = Import nach Deutschland, negative Werte = Export. "
+            "Physische Flüsse und kommerzielle Handelswerte sind unterschiedliche Messgrößen."
+        )
 
     st.markdown(
         '<p class="source-note">Daten: Energy-Charts (Fraunhofer ISE), Börsenpreise '
-        'aus SMARD/Bundesnetzagentur. Werte können nachträglich korrigiert werden '
-        'und werden nach Quellenverfügbarkeit angezeigt.</p>',
+        'aus SMARD/Bundesnetzagentur. Datenstände unterscheiden sich je Quelle; '
+        'verzögerte Werte werden gekennzeichnet. Die Kartenlinien zeigen geplante '
+        'Handelsflüsse, keine exakten Leitungsverläufe.</p>',
         unsafe_allow_html=True,
     )
 
 
-st.title("⚡ Stromlage Deutschland")
 st.markdown(
-    "Erzeugung, Verbrauch, Grenzflüsse, Netzfrequenz und Day-ahead-Preise "
-    "auf einen Blick."
+    '<div class="eyebrow">Live · Deutsches Stromsystem</div>'
+    '<h1 class="page-title">Stromlage Deutschland</h1>'
+    '<p class="page-subtitle">Was passiert gerade im deutschen Stromnetz?</p>',
+    unsafe_allow_html=True,
 )
 
 with st.sidebar:

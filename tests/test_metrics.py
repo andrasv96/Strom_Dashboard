@@ -5,6 +5,7 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 
 from strom_dashboard.metrics import (
+    daily_trade_value_eur,
     generation_mw,
     import_value_eur,
     latest_row_at_or_before,
@@ -56,6 +57,26 @@ class MetricsTests(unittest.TestCase):
     def test_import_value_uses_only_positive_quarter_hour_flow(self) -> None:
         self.assertEqual(import_value_eur(2.0, 100.0), 50_000.0)
         self.assertEqual(import_value_eur(-2.0, 100.0), 0.0)
+
+    def test_daily_trade_value_separates_import_cost_and_export_revenue(self) -> None:
+        timestamps = pd.to_datetime(
+            ["2026-12-14T10:00:00+01:00", "2026-12-14T10:15:00+01:00"]
+        )
+        trading = pd.DataFrame(
+            {"timestamp": timestamps, "france": [2.0, -1.0], "sum": [2.0, -1.0]}
+        )
+        prices = pd.DataFrame(
+            {"timestamp": timestamps, "day_ahead_price": [100.0, 200.0]}
+        )
+        self.assertEqual(
+            daily_trade_value_eur(
+                trading,
+                prices,
+                datetime(2026, 12, 14).date(),
+                ["france", "sum"],
+            ),
+            (50_000.0, 50_000.0),
+        )
 
     def test_same_slot_average_uses_only_prior_matching_quarter_hours(self) -> None:
         frame = pd.DataFrame(
