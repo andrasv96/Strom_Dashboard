@@ -481,7 +481,7 @@ def flow_map_chart(
             lon=[central_lon],
             lat=[central_lat],
             mode="markers+text",
-            text=["DE · Deutschland"],
+            text=["DE"],
             textposition="bottom center",
             textfont=dict(size=13, color="#ffffff", family="Arial Black"),
             hovertext=["Deutschland · Stromsystem"],
