@@ -46,6 +46,17 @@ Projektinterpreter gestartet werden:
 
 ## Dashboard starten
 
+Nach dem Klonen oder Herunterladen des Projekts im Projektordner die Datei
+[start_dashboard.bat](start_dashboard.bat) doppelklicken. Ein Klick auf den
+Link in einer online angezeigten README lädt die Datei nur herunter; er kann
+sie nicht ausführen. Beim ersten Start erstellt die Batch-Datei eine virtuelle
+Umgebung und installiert die benötigten Pakete; danach startet sie das
+Dashboard und öffnet es im Standardbrowser. Das Konsolenfenster muss geöffnet
+bleiben, solange das Dashboard genutzt wird. Mit `Strg+C` lässt es sich beenden.
+
+Alternativ kann das Dashboard nach der Installation manuell in PowerShell
+gestartet werden:
+
 ```powershell
 streamlit run app.py
 ```
@@ -118,6 +129,7 @@ für die übrigen Daten gilt die von Energy-Charts angegebene Lizenz. Vor einer
 
 ```text
 app.py                    Streamlit-Oberfläche und Diagramme
+start_dashboard.bat       Windows-Startdatei
 strom_dashboard/
   api.py                  Energy-Charts-API und Zeitreihen-Normalisierung
   metrics.py              Kennzahlen und Vergleichsberechnungen
