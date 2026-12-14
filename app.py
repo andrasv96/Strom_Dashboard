@@ -203,16 +203,33 @@ def generation_chart(power: EnergySeries) -> go.Figure | None:
             power.series_names.get(series_id, series_id),
         )
     )
+    total_generation = data.groupby("timestamp")["Leistung (MW)"].transform("sum")
+    data["Anteil an Gesamterzeugung (%)"] = (
+        data["Leistung (MW)"].div(total_generation.where(total_generation.ne(0))) * 100
+    )
+    energy_order = data["Energieträger"].drop_duplicates().tolist()
     figure = px.area(
         data,
         x="timestamp",
         y="Leistung (MW)",
         color="Energieträger",
+        custom_data=["Anteil an Gesamterzeugung (%)"],
+        category_orders={"Energieträger": energy_order},
         title="Erzeugung nach Energieträger",
+    )
+    figure.update_traces(
+        hoveron="points+fills",
+        hovertemplate=(
+            "<b>%{fullData.name}</b><br>"
+            "%{x|%d.%m.%Y %H:%M}<br>"
+            "Leistung: %{y:,.0f} MW<br>"
+            "Anteil an Gesamterzeugung: %{customdata[0]:.1f}%<extra></extra>"
+        ),
     )
     figure.update_layout(
         legend_title_text="",
-        hovermode="x unified",
+        hovermode="closest",
+        legend=dict(traceorder="reversed"),
         margin=dict(l=0, r=0, t=55, b=0),
         xaxis_title=None,
         yaxis_title="MW",
