@@ -971,32 +971,38 @@ def render_dashboard() -> None:
                 f"Messung: {timestamp_age_label(frequency_row['timestamp'], now)}"
             )
 
-    with st.expander("Länderflüsse als Tabelle"):
-        if trading is not None:
-            table = make_flow_table(
-                trading_row,
-                physical_row,
-                trading.series_names,
-                current_price,
-            )
-            if table.empty:
-                st.info("Für den aktuellen Zeitraum sind keine Länderwerte verfügbar.")
-            else:
-                display = table.copy()
-                for column in ("Geplant (MW)", "Physischer Fluss (MW)"):
-                    display[column] = display[column].map(
-                        lambda value: fmt(value) if pd.notna(value) else "–"
-                    )
-                display["Importwert je 15 Min. (€)"] = display[
-                    "Importwert je 15 Min. (€)"
-                ].map(lambda value: fmt(value, 2) if pd.notna(value) else "–")
-                st.dataframe(display, hide_index=True, width="stretch")
-        else:
-            st.info("Länderflüsse sind momentan nicht verfügbar.")
-        st.caption(
-            "Positive Handelswerte = Import nach Deutschland, negative Werte = Export. "
-            "Physische Flüsse und kommerzielle Handelswerte sind unterschiedliche Messgrößen."
+    st.subheader("Länderflüsse als Tabelle")
+    if trading is not None:
+        table = make_flow_table(
+            trading_row,
+            physical_row,
+            trading.series_names,
+            current_price,
         )
+        if table.empty:
+            st.info("Für den aktuellen Zeitraum sind keine Länderwerte verfügbar.")
+        else:
+            display = table.copy()
+            for column in ("Geplant (MW)", "Physischer Fluss (MW)"):
+                display[column] = display[column].map(
+                    lambda value: fmt(value) if pd.notna(value) else "–"
+                )
+            display["Importwert je 15 Min. (€)"] = display[
+                "Importwert je 15 Min. (€)"
+            ].map(lambda value: fmt(value, 2) if pd.notna(value) else "–")
+            table_height = 38 + (len(display) * 35)
+            st.dataframe(
+                display,
+                hide_index=True,
+                width="stretch",
+                height=table_height,
+            )
+    else:
+        st.info("Länderflüsse sind momentan nicht verfügbar.")
+    st.caption(
+        "Positive Handelswerte = Import nach Deutschland, negative Werte = Export. "
+        "Physische Flüsse und kommerzielle Handelswerte sind unterschiedliche Messgrößen."
+    )
 
     st.markdown(
         '<p class="source-note">Daten: Energy-Charts (Fraunhofer ISE), Börsenpreise '
