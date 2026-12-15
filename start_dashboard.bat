@@ -1,5 +1,14 @@
 @echo off
 setlocal
+title Strom-Dashboard
+cls
+echo ==================================================
+echo                 Strom-Dashboard
+echo ==================================================
+echo Dashboard wird gestartet...
+echo Lokale Adresse: http://127.0.0.1:8501
+echo Bitte dieses Fenster fuer den laufenden Betrieb offen lassen.
+echo.
 cd /d "%~dp0"
 
 set "PYTHON=%~dp0.venv\Scripts\python.exe"
