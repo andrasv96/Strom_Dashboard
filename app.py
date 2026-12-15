@@ -781,17 +781,30 @@ def render_dashboard() -> None:
     metrics[0].metric(
         "Netzfrequenz",
         f"{fmt(frequency_value, 3)} Hz" if frequency_value is not None else "–",
-        help="1-Sekunden-Messung der kontinentaleuropäischen Netzfrequenz.",
+        help=(
+            "1-Sekunden-Messung. Sollwert: 50 Hz; üblicher "
+            "Frequenzqualitätsbereich: 49,95–50,05 Hz."
+        ),
+    )
+    metrics[0].markdown(
+        "**Netzfrequenz:** Schwingungen des Wechselstromnetzes pro Sekunde. "
+        "Sollwert 50 Hz; Qualitätsbereich 49,95–50,05 Hz."
     )
     metrics[1].metric(
         "Verbrauch",
         f"{fmt(load)} MW" if load is not None else "–",
         help="Letzter verfügbarer Messwert des deutschen Stromverbrauchs.",
     )
+    metrics[1].markdown(
+        "**Verbrauch:** elektrische Leistung, die gerade in Deutschland genutzt wird."
+    )
     metrics[2].metric(
         "Erzeugung",
         f"{fmt(generation)} MW" if generation is not None else "–",
         help="Summe der verfügbaren Erzeugungsarten, ohne Verbrauch und Grenzflüsse.",
+    )
+    metrics[2].markdown(
+        "**Erzeugung:** Summe der Leistung aus den erfassten Kraftwerken und Anlagen."
     )
     net_flow_label = (
         "Nettoimport"
@@ -805,15 +818,27 @@ def render_dashboard() -> None:
         f"{fmt(abs(net_flow_gw) * 1000)} MW" if net_flow_gw is not None else "–",
         help="Geplanter kommerzieller Handel. Positive API-Werte sind Importe.",
     )
+    metrics[3].markdown(
+        "**Nettoimport/-export:** geplanter Handel über alle Grenzen; "
+        "Import bedeutet Strom nach Deutschland, Export Strom ins Ausland."
+    )
     metrics[4].metric(
         "Erneuerbare",
         f"{fmt(renewables_share, 1)} %" if renewables_share is not None else "–",
         help="Anteil erneuerbarer Energien am deutschen Stromverbrauch.",
     )
+    metrics[4].markdown(
+        "**Erneuerbare:** Anteil des Verbrauchs, der durch erneuerbare Quellen "
+        "wie Wind, Sonne und Wasserkraft gedeckt wird."
+    )
     if own_share is not None:
         st.progress(
             min(max(own_share, 0.0), 100.0) / 100,
             text=f"Eigenproduktion deckt {fmt(own_share, 1)} % des Verbrauchs",
+        )
+        st.markdown(
+            "**Eigenproduktion:** Verhältnis von Erzeugung zu Verbrauch. "
+            "Über 100 % heißt, dass mehr Strom erzeugt als verbraucht wird."
         )
         if own_share > 100:
             st.caption(
@@ -825,6 +850,10 @@ def render_dashboard() -> None:
             min(max(renewables_share, 0.0), 100.0) / 100,
             text=f"Erneuerbare decken {fmt(renewables_share, 1)} % des Verbrauchs",
         )
+        st.markdown(
+            "**Anteil erneuerbarer Energien:** erneuerbare Leistung geteilt "
+            "durch den gesamten Stromverbrauch."
+        )
 
     data_time = (
         timestamp_age_label(power_row["timestamp"], now)
@@ -832,15 +861,21 @@ def render_dashboard() -> None:
         else "keine aktuellen Erzeugungsdaten"
     )
     st.caption(f"Erzeugung und Verbrauch: {data_time}")
+    st.markdown(
+        "**Datenstand:** Zeitpunkt der letzten verfügbaren Messung. "
+        "„x Min./Std. alt“ zeigt, wie viel Zeit seit dieser Messung vergangen ist."
+    )
 
     map_column, cost_column = st.columns([1.55, 1], gap="large")
     with map_column:
         st.subheader("Strom über Deutschlands Grenzen")
         st.markdown(
-            '<p class="section-kicker">Geplante Handelsflüsse zu den Nachbarländern · '
+            '<p class="section-kicker">Handelsfluss = vereinbarter Stromhandel; '
+            'physischer Fluss = tatsächlich gemessene Leistung auf den Leitungen. '
             '<span style="color:#54d6a5">grün: Import</span> · '
-            '<span style="color:#f0a36d">orange: Export</span> · Werte in MW, '
-            'Ländernamen beim Überfahren</p>',
+            '<span style="color:#f0a36d">orange: Export</span>. '
+            'MW (Megawatt) misst Leistung; die Linien zeigen Handelswege, '
+            'keine exakten Leitungsverläufe. Länderwerte beim Überfahren.</p>',
             unsafe_allow_html=True,
         )
         if trading is not None:
@@ -879,6 +914,12 @@ def render_dashboard() -> None:
             f"{fmt(current_price, 2)} €/MWh" if current_price is not None else "–",
             help="Großhandelspreis der Gebotszone DE-LU, nicht der Haushaltsstromtarif.",
         )
+        st.markdown(
+            "**Day-ahead:** am Vortag gehandelter Preis für Stromlieferung am "
+            "jeweiligen Folgetag. **Gebotszone DE-LU** ist das gemeinsame "
+            "Preisgebiet für Deutschland und Luxemburg. €/MWh = Euro pro "
+            "Megawattstunde."
+        )
         price_cent_kwh = eur_mwh_to_cent_kwh(current_price)
         st.metric(
             "Börsenpreis umgerechnet",
@@ -888,10 +929,20 @@ def render_dashboard() -> None:
                 "Das ist nur der Großhandelspreis, kein Endkundenpreis."
             ),
         )
+        st.markdown(
+            "**ct/kWh:** Cent pro Kilowattstunde, eine gebräuchliche Einheit "
+            "für Haushaltsstrom. Die Umrechnung ändert nicht den Großhandelspreis "
+            "in einen Haushaltstarif."
+        )
         st.metric(
             "Importe zum aktuellen Preis",
             f"{fmt(hourly_import_cost)} €/h" if hourly_import_cost is not None else "–",
             help="Geplante Importe mit deutschem Börsenpreis bewertet; Schätzwert.",
+        )
+        st.markdown(
+            "**Importe zum aktuellen Preis:** geschätzter Wert der geplanten "
+            "Importleistung pro Stunde; €/h bedeutet Euro je Stunde. "
+            "Das ist kein tatsächlich abgerechneter Betrag."
         )
         net_trade_value = (
             daily_import_cost - daily_export_revenue
@@ -903,32 +954,54 @@ def render_dashboard() -> None:
             f"{fmt(net_trade_value)} €" if net_trade_value is not None else "–",
             help="Importkosten zum Börsenpreis abzüglich geschätzter Exporterlöse.",
         )
+        st.markdown(
+            "**Netto-Handelswert:** geschätzte Importkosten minus geschätzte "
+            "Erlöse aus Exporten seit Tagesbeginn."
+        )
         if current_price_data is not None:
             st.caption(f"Börsenpreis: {series_age_label(current_price_data, now)}")
-        if price_history is not None and price_history.license:
-            st.caption(f"Quelle: {price_history.license}")
-        st.caption(
-            "Spotmarktwerte sind Großhandelspreise. Importkosten sind eine "
-            "Näherung aus geplanten Handelsflüssen, keine Abrechnung."
+        st.markdown(
+            "**Spotmarkt:** kurzfristiger Großhandel für Stromlieferungen. "
+            "Die angezeigten Importkosten sind eine Schätzung aus geplanten "
+            "Handelsflüssen und Börsenpreisen, keine Abrechnung."
         )
+        if price_history is not None and price_history.license:
+            st.caption(
+                f"Quelle/Lizenz: {price_history.license}. "
+                "CC BY 4.0 erlaubt Weiterverwendung mit Namensnennung."
+            )
 
     if current_price is not None and average_price is not None:
         assessment, difference = price_assessment(current_price, average_price)
         st.subheader("Ist Strom gerade teuer oder günstig?")
         price_metrics = st.columns(3)
         price_metrics[0].metric("Einordnung", assessment)
+        price_metrics[0].markdown(
+            "**Einordnung:** Vergleich des aktuellen Börsenpreises mit dem "
+            "Durchschnitt desselben Tageszeitraums."
+        )
         price_metrics[1].metric(
             f"{lookback_days}-Tage-Mittel, gleicher Zeitslot",
             f"{fmt(average_price, 2)} €/MWh",
         )
+        price_metrics[1].markdown(
+            "**Gleicher Zeitslot:** Durchschnitt der Preise zur selben "
+            "Viertelstunde an den gewählten vergangenen Tagen."
+        )
         price_metrics[2].metric("Abweichung", f"{fmt(difference, 2)} €/MWh")
+        price_metrics[2].markdown(
+            "**Abweichung:** aktueller Preis minus Vergleichsdurchschnitt; "
+            "ein positiver Wert bedeutet teurer."
+        )
     elif current_price is not None:
         st.info("Für den aktuellen Viertelstunden-Zeitslot liegen noch keine Vergleichswerte vor.")
 
     st.subheader("Börsenpreis heute")
     st.markdown(
-        '<p class="section-kicker">Day-ahead-Preise werden im Voraus festgelegt. '
-        'Der gestrichelte Teil zeigt noch ausstehende Lieferintervalle.</p>',
+        '<p class="section-kicker">Viertelstundenpreis = Preis für ein '
+        '15-Minuten-Lieferintervall. Day-ahead-Preise werden am Vortag festgelegt; '
+        'die gestrichelte Linie zeigt noch ausstehende Lieferintervalle. '
+        'EUR/MWh bedeutet Euro pro Megawattstunde.</p>',
         unsafe_allow_html=True,
     )
     if price_history is not None:
@@ -946,6 +1019,12 @@ def render_dashboard() -> None:
     generation_column, frequency_column = st.columns([1.5, 1], gap="large")
     with generation_column:
         st.subheader("Woraus wird Strom erzeugt?")
+        st.markdown(
+            "**Energieträger** bezeichnet die Quelle wie Wind, Solar oder Gas. "
+            "Die farbigen Flächen zeigen deren Leistung (MW), nach Quelle "
+            "zusammengefasst; der Anteil an der Gesamterzeugung erscheint beim "
+            "Überfahren."
+        )
         if power is not None:
             figure = generation_chart(power)
             if figure is not None:
@@ -953,13 +1032,33 @@ def render_dashboard() -> None:
             else:
                 st.info("Für heute sind noch keine Erzeugungswerte verfügbar.")
             if power.available_until is not None:
-                st.caption(
-                    "Leistung nach Energieträger aggregiert; keine Live-Daten "
-                    "einzelner Kraftwerksblöcke. Letzter Zeitraum: "
+                st.markdown(
+                    "Werte sind je Energieträger zusammengefasst; es gibt keine "
+                    "Live-Daten einzelner Kraftwerksblöcke. Letzter Zeitraum: "
                     f"{fmt_time(power.available_until)}."
                 )
     with frequency_column:
         st.subheader("Netzfrequenz")
+        st.markdown(
+            "**Hz (Hertz)** bedeutet Schwingungen pro Sekunde. "
+            "Die gestrichelte Linie markiert den Sollwert von 50 Hz. "
+            "Im europäischen Verbundnetz gilt 49,95–50,05 Hz als "
+            "Frequenzqualitätsbereich; kleine Abweichungen werden automatisch "
+            "durch Regelreserven ausgeglichen."
+        )
+        st.markdown(
+            "**Bei starkem Absinken:** Im Bereich von etwa 49–48 Hz können "
+            "Schutzsysteme stufenweise Verbraucher vom Netz trennen "
+            "(Lastabwurf), um einen größeren Ausfall zu verhindern. Das ist ein "
+            "ernster Netznotfall, aber keine feste Schwelle, ab der automatisch "
+            "ein Blackout beginnt: Entscheidend sind Verlauf und Stabilität des "
+            "gesamten Netzes. "
+            "[EU-Regelung 2017/2196, Artikel 15]"
+            "(https://eur-lex.europa.eu/eli/reg/2017/2196/oj). "
+            "Der Qualitätsbereich folgt der "
+            "[EU-Regelung 2017/1485, Artikel 127]"
+            "(https://eur-lex.europa.eu/eli/reg/2017/1485/oj)."
+        )
         if frequency is not None:
             figure = frequency_chart(frequency)
             if figure is not None:
@@ -972,6 +1071,20 @@ def render_dashboard() -> None:
             )
 
     st.subheader("Länderflüsse als Tabelle")
+    st.markdown(
+        "**Land** ist der Handelspartner. **Handel** gibt Import oder Export an. "
+        "**Geplant (MW)** ist die vereinbarte Leistung; **Physischer Fluss (MW)** "
+        "ist die gemessene Leistung. **Importwert je 15 Min. (€)** schätzt den "
+        "Wert eines Importintervalls zum Börsenpreis."
+    )
+    st.markdown(
+        "**Nicht benachbarte Länder:** Der europäische Strommarkt ist vernetzt. "
+        "Stromhandel kann über gekoppelte Märkte auch mit weiter entfernten Ländern "
+        "vereinbart werden; die Energie kann dabei durch andere Länder transitieren. "
+        "Der Handelswert bezeichnet also keine direkte Leitung zwischen Deutschland "
+        "und diesem Land. Der tatsächliche Strom verteilt sich nach den Eigenschaften "
+        "des Netzes und kann deshalb von der Handelsvereinbarung abweichen."
+    )
     if trading is not None:
         table = make_flow_table(
             trading_row,
@@ -996,6 +1109,26 @@ def render_dashboard() -> None:
                 hide_index=True,
                 width="stretch",
                 height=table_height,
+                column_config={
+                    "Land": st.column_config.TextColumn(
+                        "Land", help="Nachbarland oder weiterer Handelspartner."
+                    ),
+                    "Handel": st.column_config.TextColumn(
+                        "Handel", help="Import = Strom nach Deutschland; Export = Strom ins Ausland."
+                    ),
+                    "Geplant (MW)": st.column_config.TextColumn(
+                        "Geplant (MW)",
+                        help="Vereinbarte Handelsleistung in Megawatt."
+                    ),
+                    "Physischer Fluss (MW)": st.column_config.TextColumn(
+                        "Physischer Fluss (MW)",
+                        help="Auf den Leitungen gemessene Leistung in Megawatt."
+                    ),
+                    "Importwert je 15 Min. (€)": st.column_config.TextColumn(
+                        "Importwert je 15 Min. (€)",
+                        help="Geschätzter Wert der Importe in einem 15-Minuten-Intervall."
+                    ),
+                },
             )
     else:
         st.info("Länderflüsse sind momentan nicht verfügbar.")
@@ -1028,6 +1161,10 @@ with st.sidebar:
         format_func=lambda days: f"{days} Tagen (gleicher Viertelstunden-Zeitslot)",
         index=1,
         key="lookback_days",
+    )
+    st.markdown(
+        "Legt fest, wie viele vergangene Tage für den Preisvergleich "
+        "zur gleichen Viertelstunde herangezogen werden."
     )
     if st.button("Jetzt aktualisieren", width="stretch"):
         st.cache_data.clear()
