@@ -58,32 +58,196 @@ st.set_page_config(
 st.markdown(
     """
     <style>
-    .block-container {padding-top: 1.4rem; padding-bottom: 3rem; max-width: 1500px;}
-    [data-testid="stHeader"] {background: transparent;}
-    [data-testid="stMetric"] {
-        background: linear-gradient(145deg, rgba(24, 42, 59, .96), rgba(16, 29, 42, .94));
-        border: 1px solid rgba(142, 175, 198, .15);
-        padding: .8rem 1rem;
-        border-radius: 12px;
-        min-height: 104px;
+    :root {
+        --ink: #eaf3fb;
+        --muted: #9cb1c5;
+        --mint: #55e3c2;
+        --line: rgba(143, 190, 211, .16);
     }
-    [data-testid="stMetricLabel"] {color: #a9bed3; font-size: .86rem;}
-    [data-testid="stMetricValue"] {font-size: 1.65rem;}
-    .source-note {font-size: .8rem; color: #a9b5c3;}
+    .stApp {
+        background:
+            radial-gradient(ellipse at 78% -8%, rgba(54, 194, 179, .13), transparent 34rem),
+            radial-gradient(ellipse at 0% 40%, rgba(60, 130, 205, .08), transparent 32rem),
+            #07111f;
+        color: var(--ink);
+    }
+    .block-container {padding: 2.2rem 2.5rem 4rem; max-width: 1640px;}
+    [data-testid="stHeader"] {
+        background: rgba(7, 17, 31, .62);
+        backdrop-filter: blur(16px);
+    }
+    [data-testid="stToolbar"] {right: 1.5rem;}
+    [data-testid="stSidebar"] {
+        background: linear-gradient(180deg, #0d1b2c, #091522);
+        border-right: 1px solid var(--line);
+    }
+    [data-testid="stSidebar"] > div {background: transparent;}
+    h2, h3 {
+        color: var(--ink);
+        font-weight: 700;
+        letter-spacing: -.025em;
+    }
+    h2 {margin-top: 1.3rem;}
+    .hero-shell {
+        position: relative;
+        isolation: isolate;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 2rem;
+        overflow: hidden;
+        margin: 0 0 1.5rem;
+        padding: clamp(1.5rem, 3vw, 2.6rem);
+        border: 1px solid rgba(135, 205, 217, .2);
+        border-radius: 28px;
+        background: linear-gradient(112deg, rgba(17, 39, 59, .97), rgba(10, 24, 40, .9));
+        box-shadow: 0 22px 65px rgba(0, 0, 0, .24), inset 0 1px rgba(255, 255, 255, .035);
+        animation: rise-in .65s cubic-bezier(.2, .75, .25, 1) both;
+    }
+    .hero-shell::after {
+        position: absolute;
+        z-index: -1;
+        top: -11rem;
+        right: -5rem;
+        width: 30rem;
+        height: 30rem;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(51, 202, 180, .2), rgba(55, 143, 202, .06) 42%, transparent 70%);
+        content: "";
+        pointer-events: none;
+    }
+    .hero-copy {position: relative; z-index: 1;}
     .eyebrow {
-        color: #66d8b7; text-transform: uppercase; letter-spacing: .13em;
-        font-size: .76rem; font-weight: 700; margin-bottom: .15rem;
+        display: flex;
+        align-items: center;
+        gap: .65rem;
+        margin-bottom: .7rem;
+        color: #8debd9;
+        font-size: .72rem;
+        font-weight: 750;
+        letter-spacing: .18em;
+        text-transform: uppercase;
     }
-    .page-title {font-size: 2.45rem; line-height: 1.1; font-weight: 760; margin: 0;}
-    .page-subtitle {color: #a9b5c3; margin-top: .35rem; margin-bottom: 1.2rem;}
-    .live-pill {
-        display: inline-flex; gap: .5rem; align-items: center;
-        border: 1px solid rgba(102, 216, 183, .28); border-radius: 100px;
-        padding: .38rem .72rem; color: #c8f1e4; background: rgba(36, 112, 90, .14);
-        font-size: .82rem;
+    .page-title {
+        margin: 0;
+        color: #f3f8fc;
+        font-size: clamp(2.4rem, 5vw, 4.1rem);
+        font-weight: 760;
+        letter-spacing: -.065em;
+        line-height: 1;
     }
-    .live-dot {width: .48rem; height: .48rem; background: #54d6a5; border-radius: 50%;}
-    .section-kicker {color: #a9b5c3; margin-top: -.5rem; margin-bottom: .8rem;}
+    .page-subtitle {
+        max-width: 42rem;
+        margin: .85rem 0 0;
+        color: #afc2d2;
+        font-size: 1.02rem;
+        line-height: 1.6;
+    }
+    .hero-side {
+        position: relative;
+        z-index: 1;
+        display: flex;
+        flex: 0 0 auto;
+        align-items: center;
+        gap: .85rem;
+        padding: .9rem 1.1rem;
+        border: 1px solid rgba(134, 196, 209, .2);
+        border-radius: 16px;
+        background: rgba(7, 19, 32, .55);
+        color: #c4d6e4;
+        font-size: .78rem;
+        font-weight: 650;
+        letter-spacing: .04em;
+    }
+    .live-dot {
+        width: .56rem;
+        height: .56rem;
+        flex: 0 0 auto;
+        border-radius: 50%;
+        background: var(--mint);
+        box-shadow: 0 0 0 4px rgba(85, 227, 194, .12), 0 0 16px rgba(85, 227, 194, .8);
+        animation: dot-breathe 2.4s ease-in-out infinite;
+    }
+    .section-kicker {color: var(--muted); margin-top: -.5rem; margin-bottom: .8rem; line-height: 1.7;}
+    [data-testid="stMetric"] {
+        min-height: 108px;
+        padding: 1rem 1.05rem;
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        background: linear-gradient(145deg, rgba(19, 41, 61, .94), rgba(11, 26, 42, .94));
+        box-shadow: 0 10px 28px rgba(0, 0, 0, .14), inset 0 1px rgba(255, 255, 255, .035);
+        transition: transform .24s ease, border-color .24s ease, box-shadow .24s ease;
+        animation: rise-in .55s cubic-bezier(.2, .75, .25, 1) both;
+    }
+    [data-testid="stMetric"]:hover {
+        transform: translateY(-4px);
+        border-color: rgba(85, 227, 194, .42);
+        box-shadow: 0 16px 36px rgba(0, 0, 0, .24), 0 0 24px rgba(55, 200, 178, .08);
+    }
+    [data-testid="stMetricLabel"] {color: #a9bfd1; font-size: .82rem; font-weight: 650;}
+    [data-testid="stMetricValue"] {
+        color: #f1f8fb;
+        font-size: clamp(1.35rem, 2vw, 1.85rem);
+        font-weight: 720;
+    }
+    [data-testid="stMetricDelta"] {font-size: .8rem;}
+    [data-testid="stPlotlyChart"] {
+        border: 1px solid rgba(136, 182, 203, .12);
+        border-radius: 20px;
+        background: linear-gradient(145deg, rgba(14, 29, 46, .48), rgba(8, 20, 34, .3));
+        box-shadow: 0 14px 38px rgba(0, 0, 0, .13);
+        transition: border-color .25s ease, box-shadow .25s ease;
+    }
+    [data-testid="stPlotlyChart"]:hover {
+        border-color: rgba(102, 201, 242, .27);
+        box-shadow: 0 18px 42px rgba(0, 0, 0, .2), 0 0 26px rgba(102, 201, 242, .05);
+    }
+    [data-testid="stDataFrame"] {
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: rgba(11, 25, 40, .68);
+    }
+    [data-testid="stAlert"] {border-radius: 16px; border: 1px solid rgba(240, 191, 107, .22);}
+    [data-testid="stMarkdownContainer"] p {line-height: 1.65;}
+    [data-testid="stCaptionContainer"] {color: #8ea5b8;}
+    [data-testid="stSelectbox"] [data-baseweb="select"] > div {
+        border-color: var(--line);
+        border-radius: 12px;
+        background: rgba(12, 27, 43, .9);
+    }
+    button[kind="secondary"] {
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        transition: transform .2s ease, border-color .2s ease, background .2s ease;
+    }
+    button[kind="secondary"]:hover {
+        transform: translateY(-1px);
+        border-color: rgba(85, 227, 194, .45);
+        background: rgba(85, 227, 194, .08);
+    }
+    .source-note {font-size: .8rem; color: #8ea5b8;}
+    @keyframes rise-in {
+        from {opacity: 0; transform: translateY(12px);}
+        to {opacity: 1; transform: translateY(0);}
+    }
+    @keyframes dot-breathe {
+        0%, 100% {box-shadow: 0 0 0 4px rgba(85, 227, 194, .1), 0 0 12px rgba(85, 227, 194, .55);}
+        50% {box-shadow: 0 0 0 7px rgba(85, 227, 194, .04), 0 0 19px rgba(85, 227, 194, .9);}
+    }
+    @media (max-width: 760px) {
+        .block-container {padding: 1.2rem 1rem 3rem;}
+        .hero-shell {align-items: flex-start; flex-direction: column; border-radius: 22px;}
+        .hero-side {font-size: .7rem;}
+        [data-testid="stMetric"] {min-height: 94px; padding: .8rem;}
+    }
+    @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after {
+            scroll-behavior: auto !important;
+            animation-duration: .01ms !important;
+            animation-iteration-count: 1 !important;
+            transition-duration: .01ms !important;
+        }
+    }
     </style>
     """,
     unsafe_allow_html=True,
@@ -1147,9 +1311,16 @@ def render_dashboard() -> None:
 
 
 st.markdown(
-    '<div class="eyebrow">Live · Deutsches Stromsystem</div>'
+    '<section class="hero-shell">'
+    '<div class="hero-copy">'
+    '<div class="eyebrow"><span class="live-dot"></span> Energie · Markt · Deutschland</div>'
     '<h1 class="page-title">Stromlage Deutschland</h1>'
-    '<p class="page-subtitle">Was passiert gerade im deutschen Stromnetz?</p>',
+    '<p class="page-subtitle">Erzeugung, Verbrauch, Netz und Preise – '
+    'verständlich auf einen Blick.</p>'
+    '</div>'
+    '<div class="hero-side"><span class="live-dot"></span>'
+    '<span>Aktualisierung alle 15 Minuten</span></div>'
+    '</section>',
     unsafe_allow_html=True,
 )
 
