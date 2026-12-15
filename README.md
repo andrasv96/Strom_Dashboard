@@ -51,8 +51,9 @@ Nach dem Klonen oder Herunterladen des Projekts im Projektordner die Datei
 Link in einer online angezeigten README lädt die Datei nur herunter; er kann
 sie nicht ausführen. Beim ersten Start erstellt die Batch-Datei eine virtuelle
 Umgebung und installiert die benötigten Pakete; danach startet sie das
-Dashboard und öffnet es im Standardbrowser. Das Konsolenfenster muss geöffnet
-bleiben, solange das Dashboard genutzt wird. Mit `Strg+C` lässt es sich beenden.
+Dashboard und öffnet es im Standardbrowser. Das Konsolenfenster zeigt den
+Dashboard-Namen und die lokale Adresse an und muss geöffnet bleiben, solange
+das Dashboard genutzt wird. Mit `Strg+C` lässt es sich beenden.
 
 Alternativ kann das Dashboard nach der Installation manuell in PowerShell
 gestartet werden:
@@ -70,9 +71,19 @@ streamlit run app.py --server.address 0.0.0.0
 
 ## Angezeigte Kennzahlen
 
+Fachbegriffe werden direkt bei den zugehörigen Kennzahlen, Diagrammen und
+Tabellenspalten auf der Seite erläutert.
+
 - **Netzfrequenz:** Messung der kontinentaleuropäischen Netzfrequenz in
   Freiburg, Deutschland. Die Frequenz wird mit einer Sekunde Auflösung
-  geliefert; das Dashboard zeigt den Verlauf der letzten 15 Minuten.
+  geliefert; das Dashboard zeigt den Verlauf der letzten 15 Minuten. Der
+  Sollwert beträgt 50 Hz; 49,95–50,05 Hz ist der Frequenzqualitätsbereich.
+  Bei starkem Absinken können Schutzsysteme im Bereich von etwa 49–48 Hz
+  stufenweise Verbraucher trennen, um einen größeren Ausfall zu verhindern.
+  Das ist ein ernster Netznotfall, aber keine feste Blackout-Schwelle. Siehe
+  [EU-Verordnung 2017/1485, Artikel 127](https://eur-lex.europa.eu/eli/reg/2017/1485/oj)
+  und
+  [EU-Verordnung 2017/2196, Artikel 15](https://eur-lex.europa.eu/eli/reg/2017/2196/oj).
 - **Erzeugung und Verbrauch:** Leistung in MW, nach Energieträgern aggregiert.
   Die Gesamtproduktion ist die Summe der verfügbaren Erzeugungsarten.
   Pumpspeicherverbrauch, Last, Grenzhandel und Kennzahlen werden dabei nicht
@@ -89,6 +100,9 @@ streamlit run app.py --server.address 0.0.0.0
   negative Werte Export. Die physischen Flüsse können gegenüber den
   Handelsdaten zeitlich verzögert sein. Die Karte stellt die neun direkten
   Nachbarländer schematisch dar; weitere Marktverbindungen stehen in der Tabelle.
+  Auch Handel mit nicht benachbarten Ländern ist über gekoppelte Märkte möglich.
+  Strom kann dabei durch andere Länder transitieren; der geplante Handel ist
+  keine direkte Leitung und muss nicht dem tatsächlichen Netzfluss entsprechen.
 - **Importwert:** Geschätzter Wert der geplanten Importe für ein
   Viertelstundenintervall, bewertet mit dem deutschen Day-ahead-Preis. Das ist
   keine tatsächliche Handelsabrechnung und berücksichtigt weder
